@@ -1049,8 +1049,10 @@ def main():
         if args.command == "registry":
             _err(_sunset.shutdown_notice(
                 "hippius-hub registry",
-                "hip_ API keys come from the Hippius console; manage repositories with the "
-                "`hf` CLI from huggingface_hub with HF_ENDPOINT set.",
+                "Manage repositories with the `hf` CLI from huggingface_hub with "
+                "HF_ENDPOINT set, and log docker in with a hip_ key: docker login "
+                "registry.hippius.com -u <anything> --password-stdin. "
+                f"{_sunset.KEY_HINT} {_sunset.FORGET_API_TOKEN}",
             ))
         if not hasattr(args, "func"):
             parser.print_help(sys.stderr)

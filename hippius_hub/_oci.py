@@ -35,7 +35,7 @@ from .errors import (
 _SURFACE = "hippius_hub._oci"
 _INSTEAD = (
     "Use huggingface_hub against the Hippius Hub (hf_hub_download, HfApi.model_info) "
-    "with HF_ENDPOINT set and a hip_ API key."
+    "with HF_ENDPOINT set and a hip_ key."
 )
 
 

@@ -40,13 +40,31 @@ HUB_URL = "https://HUB-URL-TBD"
 # once that exists.
 MIGRATION_GUIDE_URL = "https://github.com/thenervelab/hippius-hub#migrating-to-huggingface_hub"
 
+# Which hip_ key, said once for every notice that names one. Until the console mints keys
+# limited to the Hub, an S3 master token is the revocable key that works there; the console
+# Settings API token has full access to the account and must not go on a machine.
+KEY_HINT = (
+    "The hip_ key is, for now, an S3 master token from the Hippius console (Object Storage > "
+    "Master Tokens), used as hip_<access key id>:<secret key>; revoke or rotate it there. "
+    "Not the console Settings API token. Keys limited to the Hub are coming."
+)
+
+# Where `hippius-hub login --hippius-token` saved the console API token
+# (constants.API_TOKEN_PATH). There is no CLI logout for it, and auth.logout() removes only
+# the registry credentials, so the notice names the file.
+API_TOKEN_FILE = "~/.cache/hippius/hub/api_token"
+FORGET_API_TOKEN = (
+    "If you saved your console API token with `hippius-hub login --hippius-token`, "
+    f"delete {API_TOKEN_FILE} once you stop using the hippius-hub CLI."
+)
+
 IMPORT_MESSAGE = (
     f"hippius_hub is replaced by huggingface_hub and stops working on {HARBOR_SHUTDOWN_DATE}, "
     "when the Hippius registry (Harbor) shuts down. To migrate: install huggingface_hub; "
     f"export HF_ENDPOINT={HUB_URL} before Python starts (huggingface_hub reads it once, "
-    "when it is imported); use a hip_ API key as the token (HF_TOKEN=hip_... or "
+    "when it is imported); use a hip_ key as the token (HF_TOKEN=hip_... or "
     "huggingface_hub.login(token='hip_...')); and replace `hippius_hub` imports with "
-    f"`huggingface_hub`. Migration guide: {MIGRATION_GUIDE_URL}"
+    f"`huggingface_hub`. {KEY_HINT} {FORGET_API_TOKEN} Migration guide: {MIGRATION_GUIDE_URL}"
 )
 
 

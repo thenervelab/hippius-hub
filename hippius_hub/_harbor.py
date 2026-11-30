@@ -18,7 +18,7 @@ from .errors import LocalTokenNotFoundError
 _SURFACE = "hippius_hub._harbor"
 _INSTEAD = (
     "Use huggingface_hub against the Hippius Hub: HfApi.whoami, create_repo, "
-    "delete_repo and repo_info with HF_ENDPOINT set and a hip_ API key."
+    "delete_repo and repo_info with HF_ENDPOINT set and a hip_ key."
 )
 
 

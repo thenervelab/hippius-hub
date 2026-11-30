@@ -12,13 +12,21 @@ The CLI also wraps the Hippius console API: register a namespace, manage docker 
 
 ## Migrating to huggingface_hub
 
-Three changes: point `huggingface_hub` at the Hippius Hub with `HF_ENDPOINT`, use a `hip_` API key as the token, and import from `huggingface_hub` instead of `hippius_hub`. A longer user guide will follow; this section is the reference until then.
+Three changes: point `huggingface_hub` at the Hippius Hub with `HF_ENDPOINT`, use a `hip_` key as the token, and import from `huggingface_hub` instead of `hippius_hub`. A longer user guide will follow; this section is the reference until then.
 
 ```bash
 pip install huggingface_hub
 # huggingface_hub reads HF_ENDPOINT when it is imported: set it before Python starts.
 export HF_ENDPOINT=https://HUB-URL-TBD
 export HF_TOKEN=hip_...
+```
+
+**Which key.** For now, the `hip_` key is an S3 master token from the Hippius console: **Object Storage → Master Tokens**. Use it as `hip_<access key id>:<secret key>`. You can revoke or rotate it there, so keep each one on the machine or CI job that needs it. Do not use the API token from console **Settings**: it has full access to your account. An S3 sub-token does not work on the Hub. Keys limited to the Hub (read or write on a namespace or on some repos) are coming.
+
+**If you used `hippius-hub login --hippius-token`**, that console API token is saved in `~/.cache/hippius/hub/api_token`. There is no `hippius-hub logout`, and `hippius_hub.logout()` removes only the registry credentials (`~/.cache/hippius/hub/token`), so once you stop using the `hippius-hub` CLI delete the file yourself:
+
+```bash
+rm -f ~/.cache/hippius/hub/api_token ~/.cache/hippius/hub/token
 ```
 
 **Download one file**
@@ -69,7 +77,7 @@ from hippius_hub import login, whoami
 login(username="robot$myorg+ci", password="...")
 whoami()
 
-# After: a hip_ API key (or set HF_TOKEN and skip login)
+# After: a hip_ key, an S3 master token for now (or set HF_TOKEN and skip login)
 from huggingface_hub import login, whoami
 login(token="hip_...")
 whoami()
@@ -80,7 +88,7 @@ What else changes:
 - Repo ids stay the same. `main` stays `main`; other Harbor tags become git tags on the Hub, so `revision="v1"` keeps working.
 - The cache moves from `~/.cache/hippius/hub` to `huggingface_hub`'s cache (`~/.cache/huggingface/hub` by default), so the first download after the switch fetches again.
 - `HippiusApi` becomes `huggingface_hub.HfApi`. The errors re-exported from `huggingface_hub` (`RepositoryNotFoundError`, `RevisionNotFoundError`, `EntryNotFoundError`, `HfHubHTTPError`, ...) are the same classes, so `except` clauses naming them keep working. The Hippius-only ones in `hippius_hub.errors` (`MalformedManifestError`, `UnsupportedLayoutError`, `ManifestTooLargeError`, ...) have no counterpart; drop those clauses.
-- The `hippius-hub` CLI becomes `hf` (installed with `huggingface_hub`): `hf download`, `hf upload`, `hf auth login`. `hippius-hub registry` (namespaces, docker credentials, keys) has no equivalent on the Hub; `hip_` keys come from the Hippius console.
+- The `hippius-hub` CLI becomes `hf` (installed with `huggingface_hub`): `hf download`, `hf upload`, `hf auth login`. `hippius-hub registry` (namespaces, docker credentials, keys) has no equivalent on the Hub; namespaces are created in the Hippius console, and the `hip_` key is an S3 master token from console **Object Storage → Master Tokens** (see [Which key](#migrating-to-huggingface_hub)). Docker logs in with the same key: `docker login registry.hippius.com -u <anything> --password-stdin`.
 - `hippius_hub._oci`, `hippius_hub._harbor`, `login`/`logout`/`whoami` and the `hippius-hub registry` commands depend on Harbor and stop working on the shutdown date. Until then, calling them from your code warns, and `hippius-hub registry` prints a notice on stderr.
 
 Until you migrate, importing `hippius_hub` emits one `FutureWarning` with these steps. To silence it and the per-call warnings, set a standard warnings filter before the import: `warnings.filterwarnings("ignore", "hippius_hub", FutureWarning)`, or `PYTHONWARNINGS=ignore:hippius_hub:FutureWarning`.

@@ -49,7 +49,9 @@ def test_import_warns_once_with_migration_steps():
     for step in (
         f"stops working on {_sunset.HARBOR_SHUTDOWN_DATE}",
         f"export HF_ENDPOINT={_sunset.HUB_URL} before Python starts",
-        "hip_ API key as the token",
+        "hip_ key as the token",
+        "S3 master token from the Hippius console (Object Storage > Master Tokens)",
+        "delete ~/.cache/hippius/hub/api_token",
         "replace `hippius_hub` imports with `huggingface_hub`",
         _sunset.MIGRATION_GUIDE_URL,
     ):
