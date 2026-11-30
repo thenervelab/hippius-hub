@@ -17,6 +17,7 @@ the §1 gate against `gateway.hippius-s3-prod` has passed.
 | `overlay-redis-ha.yaml` | Redis HA cutover | Points Harbor at the Sentinels. Removes the chart's single-pod Redis. |
 | `overlay-ha.yaml` | HA overlay | Job logs to Postgres instead of a ReadWriteOnce volume; 2 registry pods spread across nodes. |
 | `x509-exporter-rbac.yaml` | Token certificate | Role + RoleBinding letting hippius-otel's x509-certificate-exporter read Secrets in harbor, for the token-cert expiry alerts. |
+| `nodeport-guard.yaml` | Closing the NodePort | NetworkPolicy: harbor-nginx takes TCP 8080 from the two HAProxy boxes only. Applied after the Service is `externalTrafficPolicy: Local`. |
 
 Never `helm upgrade` / `helm uninstall` in ns `harbor` except the flip in that runbook,
 the Redis HA cutover and the HA overlay below.
@@ -137,3 +138,98 @@ Its expiry is alerted by `HarborTokenCertExpiringSoon` (30 days), `HarborTokenCe
 and `HarborTokenCertMetricMissing` in thenervelab/hippius-otel
 `alerting/rules/hippius-harbor.yaml`. The exporter reads the Secret through
 `x509-exporter-rbac.yaml` in this directory, applied by hand.
+
+## Closing the NodePort to the internet
+
+Why: Service `harbor` is NodePort 80:30002 with `externalTrafficPolicy: Cluster`, so
+every node, the three masters included, answers on its public address with the registry
+(`/v2/` 401) and the Harbor UI (`/` 200). That path skips the edge on
+registry.hippius.com: its project map (frozen and hub projects), the 410/503 write
+blocks and the UI password gate. The hub's NodePorts (30086, 30087) were closed the
+same way already: `externalTrafficPolicy: Local`, so the pod sees the client's address,
+and a NetworkPolicy that admits only the two HAProxy boxes, 192.168.1.166 (EU) and
+192.168.1.157 (US) (`kubectl -n hippius-hub get networkpolicy allow-haproxy-to-hub`).
+
+Under Local a node without a harbor-nginx pod drops connections to 30002. Five nginx
+pods run on node1, 2, 4, 5 and 6-cache (none on node3), so the HAProxy backends list all
+six workers and find a dropping one in about 4 s (thenervelab/hippius-haproxy#155).
+
+The order matters. Under Cluster, kube-proxy SNATs NodePort traffic to a node address
+before it reaches the pod, so the NetworkPolicy without Local would cut the HAProxy
+boxes off too and take the registry down. Apply Local first, remove it last.
+
+Harbor chart 1.19.0 cannot set `externalTrafficPolicy` on a nodePort Service
+(`templates/nginx/service.yaml` has no such value), so it is a `kubectl patch`. This
+release is upgraded with client-side three-way merge (the Service's `managedFields`
+show `helm` with `Update`), and neither the old nor the new manifest carries the field,
+so a plain `helm upgrade` keeps the patched value. `--force`, `--force-replace`, or an
+uninstall and reinstall recreate the Service as Cluster, and with the policy in place
+that is a registry outage: never use them here, and after every `helm upgrade` check
+`kubectl -n harbor get svc harbor -o jsonpath='{.spec.externalTrafficPolicy}'` reads
+`Local`. hippius-hub#129 (Harbor spread, PDBs, `upgrade.sh`) does not touch the Service;
+its nginx PDB and spread keep pods on several nodes, which this relies on.
+
+```sh
+# 0. Prerequisite: hippius-haproxy#155 is live on both production boxes. On each box:
+grep -c ':30002 check' /etc/haproxy/haproxy.cfg    # 12: six servers in each of two backends
+echo 'show servers state registry.hippius.com' |
+  sudo socat stdio /run/haproxy/edge-sync.sock     # EU box; on the US box: us_ats_harbor
+echo 'show servers state harbor_auth_backend' | sudo socat stdio /run/haproxy/edge-sync.sock
+#    Six servers each, all up (srv_op_state 2): every node still answers under Cluster.
+
+# 1. Local. Note the current value first (Cluster).
+kubectl -n harbor get svc harbor -o jsonpath='{.spec.externalTrafficPolicy}{"\n"}'
+kubectl -n harbor get pods -l app=harbor,component=nginx -o wide   # the nodes with nginx
+kubectl -n harbor patch svc harbor -p '{"spec":{"externalTrafficPolicy":"Local"}}'
+```
+
+Watch, on both boxes:
+
+- HAProxy marks down the nodes without an nginx pod (node3 today) in all its 30002
+  backends, and nothing else.
+- Through each box, `/v2/` is 401 and a public project still on Harbor (no line or
+  `harbor` in hippius-haproxy's `registry-projects.map`) pulls:
+
+  ```sh
+  for box in 162.19.43.25 148.113.217.107; do
+    r="--resolve registry.hippius.com:443:$box"
+    curl -s -o /dev/null -w "$box /v2/ %{http_code}\n" $r https://registry.hippius.com/v2/
+    tok=$(curl -s $r "https://registry.hippius.com/service/token?service=harbor-registry&scope=repository:<project>/<repo>:pull" | jq -r .token)
+    curl -s -o /dev/null -w "$box manifest %{http_code}\n" $r -H "Authorization: Bearer $tok" \
+      -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+      "https://registry.hippius.com/v2/<project>/<repo>/manifests/<tag>"
+  done
+  ```
+
+  Then `docker pull registry.hippius.com/<project>/<repo>:<tag>` from a machine that
+  resolves the name normally, to fetch the layers.
+- nginx now logs real client addresses. For about 15 minutes, check that non-probe
+  traffic comes only from 192.168.1.166, 192.168.1.157 and internet addresses (those
+  are the bypassers that step 2 cuts):
+
+  ```sh
+  kubectl -n harbor logs -l app=harbor,component=nginx --since=15m --max-log-requests 10 |
+    grep -v kube-probe | awk '{print $1}' | sort | uniq -c | sort -rn
+  ```
+
+  Any other 192.168.x or 10.42.x address is a caller inside the network that step 2
+  would cut: stop and find it first.
+
+Rollback: `kubectl -n harbor patch svc harbor -p '{"spec":{"externalTrafficPolicy":"Cluster"}}'`.
+
+```sh
+# 2. The guard.
+kubectl apply -f nodeport-guard.yaml
+```
+
+Watch the same checks through both boxes. From outside the private network,
+`curl -m 5 http://<node public address>:30002/v2/` times out for every node, masters
+included, and nginx's logs show non-probe traffic from the two boxes only.
+
+Rollback: `kubectl -n harbor delete networkpolicy allow-haproxy-to-harbor-nginx`. To
+go back to Cluster as well, delete the policy first, then patch: the other order cuts
+the boxes off.
+
+3. Afterwards: `helm upgrade` keeps Local as above, but check it after every upgrade.
+   The guard goes away with Harbor at phase 7 of the cutover: delete the policy with the
+   release. The HAProxy backends go with Harbor's backend.
