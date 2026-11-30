@@ -152,7 +152,7 @@ and a NetworkPolicy that admits only the two HAProxy boxes, 192.168.1.166 (EU) a
 
 Under Local a node without a harbor-nginx pod drops connections to 30002. Five nginx
 pods run on node1, 2, 4, 5 and 6-cache (none on node3), so the HAProxy backends list all
-six workers and find a dropping one in about 4 s (thenervelab/hippius-haproxy#155).
+six workers and find a dropping one in 4 to 8 s (thenervelab/hippius-haproxy#155).
 
 The order matters. Under Cluster, kube-proxy SNATs NodePort traffic to a node address
 before it reaches the pod, so the NetworkPolicy without Local would cut the HAProxy
@@ -185,8 +185,10 @@ kubectl -n harbor patch svc harbor -p '{"spec":{"externalTrafficPolicy":"Local"}
 
 Watch, on both boxes:
 
-- HAProxy marks down the nodes without an nginx pod (node3 today) in all its 30002
-  backends, and nothing else.
+- Each box logs `Server <backend>/k8s-node3 is DOWN` (and `harbor-n3` in
+  `harbor_auth_backend`) for the nodes without an nginx pod, node3 today, and no other
+  server goes down: rerun the two `show servers state` commands from step 0 on each box
+  and expect exactly those servers at `srv_op_state` 0.
 - Through each box, `/v2/` is 401 and a public project still on Harbor (no line or
   `harbor` in hippius-haproxy's `registry-projects.map`) pulls:
 
@@ -208,9 +210,12 @@ Watch, on both boxes:
   are the bypassers that step 2 cuts):
 
   ```sh
-  kubectl -n harbor logs -l app=harbor,component=nginx --since=15m --max-log-requests 10 |
-    grep -v kube-probe | awk '{print $1}' | sort | uniq -c | sort -rn
+  kubectl -n harbor logs -l app=harbor,component=nginx --since=15m --tail=-1 --max-log-requests 10 |
+    grep -v kube-probe | sed -nE 's/^\[[^]]*\]:([^ ]+) .*/\1/p' | sort | uniq -c | sort -rn
   ```
+
+  `--tail=-1` matters: with `-l`, `kubectl logs` prints only the last 10 lines per pod
+  otherwise. nginx logs `[time]:address - ...`, hence the sed.
 
   Any other 192.168.x or 10.42.x address is a caller inside the network that step 2
   would cut: stop and find it first.
@@ -224,7 +229,8 @@ kubectl apply -f nodeport-guard.yaml
 
 Watch the same checks through both boxes. From outside the private network,
 `curl -m 5 http://<node public address>:30002/v2/` times out for every node, masters
-included, and nginx's logs show non-probe traffic from the two boxes only.
+included, and the nginx log command above shows non-probe traffic from the two boxes
+only.
 
 Rollback: `kubectl -n harbor delete networkpolicy allow-haproxy-to-harbor-nginx`. To
 go back to Cluster as well, delete the policy first, then patch: the other order cuts
