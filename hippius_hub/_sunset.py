@@ -26,13 +26,10 @@ and remove.
 import sys
 import warnings
 
-# TODO(GeorgiosDelkos, #159): set the real ISO date before tagging the release. The
-# release workflow refuses to publish while this placeholder is anywhere in the package.
-HARBOR_SHUTDOWN_DATE = "YYYY-MM-DD"
+HARBOR_SHUTDOWN_DATE = "2026-12-15"
 
-# TODO(GeorgiosDelkos, #159): set the public Hub URL before tagging the release. It is
-# HUB_PUBLIC_URL in hippius-hub-rust deploy/production/hub.env, still CHANGE-ME there.
-HUB_URL = "https://HUB-URL-TBD"
+# HUB_PUBLIC_URL in hippius-hub-rust deploy/production/hub.env.
+HUB_URL = "https://hub.hippius.com"
 
 # The README section on the default branch, not a commit permalink: users who see this
 # warning after the release need the current guide, and this repository is public while

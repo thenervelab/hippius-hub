@@ -6,18 +6,16 @@ The CLI also wraps the Hippius console API: register a namespace, manage docker 
 
 > **AI agents / coding assistants**: a self-contained reference (install, auth, CLI surface, Python API, workflows, what raises `NotImplementedError`) lives at [`llms.txt`](https://raw.githubusercontent.com/thenervelab/hippius-hub/main/llms.txt) — point your agent at it instead of this README.
 
-> **`hippius_hub` is replaced by [`huggingface_hub`](https://github.com/huggingface/huggingface_hub).** 0.8.0 is the final release. Everything here depends on the Hippius registry (Harbor), which shuts down on **YYYY-MM-DD**; after that date this package stops working. The Hippius Hub serves the Hugging Face Hub API, so the stock client talks to it directly. See [Migrating to huggingface_hub](#migrating-to-huggingface_hub).
-
-<!-- TODO(GeorgiosDelkos, #159): fill in the shutdown-date and Hub-URL placeholders here, in llms.txt and in hippius_hub/_sunset.py before tagging; release.yml refuses to publish while they are present. -->
+> **`hippius_hub` is replaced by [`huggingface_hub`](https://github.com/huggingface/huggingface_hub).** 0.8.0 is the final release. Everything here depends on the Hippius registry (Harbor), which shuts down on **2026-12-15**; after that date this package stops working. The Hippius Hub serves the Hugging Face Hub API, so the stock client talks to it directly. See [Migrating to huggingface_hub](#migrating-to-huggingface_hub).
 
 ## Migrating to huggingface_hub
 
-Three changes: point `huggingface_hub` at the Hippius Hub with `HF_ENDPOINT`, use a `hip_` key as the token, and import from `huggingface_hub` instead of `hippius_hub`. A longer user guide will follow; this section is the reference until then.
+Three changes: point `huggingface_hub` at the Hippius Hub with `HF_ENDPOINT`, use a `hip_` key as the token, and import from `huggingface_hub` instead of `hippius_hub`. The Hippius Hub documentation is at <https://docs.hippius.com/registry>.
 
 ```bash
 pip install huggingface_hub
 # huggingface_hub reads HF_ENDPOINT when it is imported: set it before Python starts.
-export HF_ENDPOINT=https://HUB-URL-TBD
+export HF_ENDPOINT=https://hub.hippius.com
 export HF_TOKEN=hip_...
 ```
 

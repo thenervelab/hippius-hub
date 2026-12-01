@@ -9,7 +9,7 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 The final release. `huggingface_hub` replaces `hippius_hub`: the Hippius Hub
 serves the Hugging Face Hub API, and this package stops working when the
-Hippius registry (Harbor) shuts down. See "Migrating to huggingface_hub" in
+Hippius registry (Harbor) shuts down on 2026-12-15. See "Migrating to huggingface_hub" in
 the README.
 
 ### Deprecated
