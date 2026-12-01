@@ -32,8 +32,8 @@ the README.
   `PYTHONWARNINGS=ignore:hippius_hub:FutureWarning`.
 - `hippius-hub registry ...` prints the notice as a line on stderr before it
   runs; it is not a warning and the filter does not hide it. It includes the
-  docker login with a `hip_` key for once `registry.hippius.com` moves to the
-  Hub: `docker login registry.hippius.com -u <anything> --password-stdin`.
+  docker login with a `hip_` key: `docker login registry.hippius.com -u
+  <anything> --password-stdin`.
 
 ### Changed
 
