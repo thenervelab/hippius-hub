@@ -90,7 +90,7 @@ def private_repo():
 
     The default, hippius-infra/smoke-private, was made through the Hugging Face API on
     27 November 2026 with one file, `private.txt`. Its key was revoked on 1 December 2026;
-    the workflow now sets georgios/smoke-private, made the same way the same day."""
+    the workflow now sets georgios/smoke-private, made the same way on 1 December 2026."""
     return os.environ.get("HIPPIUS_SMOKE_PRIVATE_REPO", "hippius-infra/smoke-private")
 
 

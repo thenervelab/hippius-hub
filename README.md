@@ -525,7 +525,7 @@ On failure, `scripts/extract_failure_details.py` (ported from `hippius-s3`, so b
 
 ## CI secrets
 
-e2e uses a `hip_` sub-key of the `hippius-infra` account with write on the `hippius-infra` namespace. The smoke suite uses a `hip_` key of the account `georgios` since 1 December 2026, when the `hippius-infra` key it shared with e2e was revoked; it only reads. The `creds` fixture in `tests/conftest.py:34-45` accepts either the USER+PASS pair (Basic Auth) OR the TOKEN (Bearer) path; if both env vars are empty the `_have_creds()` check returns False and every `@pytest.mark.e2e` test skips cleanly. This is deliberate so PRs from **forks** — which never receive secrets under the `pull_request` trigger by GitHub's default — see the offline suite pass and the live suite skip, rather than a confusing fail.
+e2e uses a `hip_` sub-key of the `hippius-infra` account with write on the `hippius-infra` namespace. The smoke suite uses a `hip_` key of the account `georgios` since 1 December 2026, when the `hippius-infra` key it shared with e2e was revoked; the suite only reads with it. The `creds` fixture in `tests/conftest.py:34-45` accepts either the USER+PASS pair (Basic Auth) OR the TOKEN (Bearer) path; if both env vars are empty the `_have_creds()` check returns False and every `@pytest.mark.e2e` test skips cleanly. This is deliberate so PRs from **forks** — which never receive secrets under the `pull_request` trigger by GitHub's default — see the offline suite pass and the live suite skip, rather than a confusing fail.
 
 The smoke suite behaves the opposite way on purpose: missing credentials are a **hard failure**, not a skip. It only ever runs on a cron with secrets available, and a smoke suite that silently skips is indistinguishable from a green one — precisely the failure mode the job exists to prevent.
 
@@ -542,12 +542,12 @@ Set them in repo settings under **Settings → Secrets and variables → Actions
 ```bash
 gh secret set HIPPIUS_TEST_USER            # hippius-infra
 gh secret set HIPPIUS_TEST_PASS            # the hip_ key; interactive prompt, so not in shell history
-gh secret set HIPPIUS_SMOKE_KEY < keyfile  # a key of the account owning HIPPIUS_SMOKE_PRIVATE_REPO; from a file, so not in shell history
+gh secret set HIPPIUS_SMOKE_KEY            # a key of the account owning HIPPIUS_SMOKE_PRIVATE_REPO
 gh secret set HIPPIUS_TEST_CONSOLE_TOKEN   # console API token for the veggies-test account
 gh secret set MATTERMOST_WEBHOOK_URL       # same webhook hippius-s3 posts its smoke alerts to
 ```
 
-**Keep the key scoped to the `hippius-infra` namespace — never a production namespace.** That keeps the blast radius of a leak to test data. It is a sub-key of the `hippius-infra` account, the account CI uses: no other test account is made.
+**Keep the e2e key scoped to the `hippius-infra` namespace — never a production namespace.** That keeps the blast radius of a leak to test data. It is a sub-key of the `hippius-infra` account, the account e2e uses: no other test account is made. The smoke key is the exception: it belongs to `georgios`, so a leak reaches what that key may reach. Replace it with a read-only key scoped to `georgios/smoke-private` once the hub issues such keys.
 
 The e2e repo defaults to `hippius-infra/e2e-client` (overridable via `HIPPIUS_TEST_REPO`), a private repo only the Hippius Hub has. The hub refuses this client's model pushes, and serves its reads only of what the Harbor import kept, so it lists no revision of that repo. Its Harbor API calls fail too: the edge answers a write to a moved project with 410, and Harbor, which still answers the reads, does not know a `hip_` key (`whoami`). `tests/test_hub_refuses_push.py` asserts the refusal; the live tests that need a push or the Harbor API are marked `MOVES_TO_W12` (`tests/_hub.py`), a strict expected failure, until W12 of the hub's cutover plan.
 
