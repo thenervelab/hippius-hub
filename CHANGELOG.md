@@ -5,7 +5,7 @@ All notable changes to `hippius_hub` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.0] — unreleased
+## [0.8.0] — 2026-12-01
 
 The final release. `huggingface_hub` replaces `hippius_hub`: the Hippius Hub
 serves the Hugging Face Hub API, and this package stops working when the
