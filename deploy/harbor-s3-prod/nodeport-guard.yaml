@@ -1,0 +1,41 @@
+# Closes Harbor's NodePort (Service harbor/harbor, 30002) to everything but the two
+# HAProxy boxes: README, "Closing the NodePort to the internet". Copied from
+# hippius-hub/allow-haproxy-to-hub, which does the same for the hub's NodePort.
+#
+# kubectl apply -f this, by hand like the rest of this directory, and only after the
+# Service is externalTrafficPolicy Local. Under Cluster, kube-proxy SNATs NodePort
+# traffic to a node address before it reaches the pod, so this would drop the HAProxy
+# boxes' requests too and the registry would go down.
+#
+# Once a NetworkPolicy selects harbor-nginx, every other ingress to it is denied,
+# including from pods through ClusterIP harbor:80. Nothing in the cluster uses that
+# path today (2026-11-30): the import and verify Jobs and the warmer go through
+# registry.hippius.com, and core, jobservice, registry and trivy talk to each other,
+# not to nginx. Kubelet probes come from the node itself, which Calico always lets
+# reach its own pods; the hub's probes work under the identical policy.
+# kubectl port-forward enters the pod's network namespace and is not affected.
+#
+# 192.168.1.166 is the EU box, 192.168.1.157 the US box (thenervelab/hippius-haproxy).
+# Harbor leaves at phase 7 of the cutover; delete this with it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-haproxy-to-harbor-nginx
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: nginx
+      release: harbor
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.1.166/32
+        - ipBlock:
+            cidr: 192.168.1.157/32
+      ports:
+        - port: 8080
+          protocol: TCP
