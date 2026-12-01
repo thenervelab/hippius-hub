@@ -1050,8 +1050,9 @@ def main():
             _err(_sunset.shutdown_notice(
                 "hippius-hub registry",
                 "Manage repositories with the `hf` CLI from huggingface_hub with "
-                "HF_ENDPOINT set, and log docker in with a hip_ key: docker login "
-                "registry.hippius.com -u <anything> --password-stdin. "
+                "HF_ENDPOINT set. Once registry.hippius.com moves to the Hub, log docker "
+                "in with a hip_ key: docker login registry.hippius.com -u <anything> "
+                "--password-stdin; until then your current docker login keeps working. "
                 f"{_sunset.KEY_HINT} {_sunset.FORGET_API_TOKEN}",
             ))
         if not hasattr(args, "func"):
