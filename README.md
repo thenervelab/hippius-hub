@@ -6,6 +6,91 @@ The CLI also wraps the Hippius console API: register a namespace, manage docker 
 
 > **AI agents / coding assistants**: a self-contained reference (install, auth, CLI surface, Python API, workflows, what raises `NotImplementedError`) lives at [`llms.txt`](https://raw.githubusercontent.com/thenervelab/hippius-hub/main/llms.txt) — point your agent at it instead of this README.
 
+> **`hippius_hub` is replaced by [`huggingface_hub`](https://github.com/huggingface/huggingface_hub).** 0.8.0 is the final release. Everything here depends on the Hippius registry (Harbor), which shuts down on **2026-12-15**; after that date this package stops working. The Hippius Hub serves the Hugging Face Hub API, so the stock client talks to it directly. See [Migrating to huggingface_hub](#migrating-to-huggingface_hub).
+
+## Migrating to huggingface_hub
+
+Three changes: point `huggingface_hub` at the Hippius Hub with `HF_ENDPOINT`, use a `hip_` key as the token, and import from `huggingface_hub` instead of `hippius_hub`. The Hippius Hub documentation is at <https://docs.hippius.com/registry>.
+
+```bash
+pip install huggingface_hub
+# huggingface_hub reads HF_ENDPOINT when it is imported: set it before Python starts.
+export HF_ENDPOINT=https://hub.hippius.com
+export HF_TOKEN=hip_...
+```
+
+**Which key.** For now, the `hip_` key is an S3 master token from the Hippius console: **Object Storage → Master Tokens**. Use it as `hip_<access key id>:<secret key>`. You can revoke or rotate it there, so keep each one on the machine or CI job that needs it. Do not use the API token from console **Settings**: it has full access to your account. An S3 sub-token does not work on the Hub. Keys limited to the Hub (read or write on a namespace or on some repos) are coming.
+
+**If you used `hippius-hub login --hippius-token`**, that console API token is saved in `~/.cache/hippius/hub/api_token`. There is no `hippius-hub logout`, and `hippius_hub.logout()` removes only the registry credentials (`~/.cache/hippius/hub/token`), so once you stop using the `hippius-hub` CLI delete the file yourself:
+
+```bash
+rm -f ~/.cache/hippius/hub/api_token ~/.cache/hippius/hub/token
+```
+
+**Download one file**
+
+```python
+# Before
+from hippius_hub import hf_hub_download
+path = hf_hub_download("myorg/my-model", "config.json", revision="main")
+
+# After
+from huggingface_hub import hf_hub_download
+path = hf_hub_download("myorg/my-model", "config.json", revision="main")
+```
+
+**Download a snapshot**
+
+```python
+# Before
+from hippius_hub import snapshot_download
+local_dir = snapshot_download("myorg/my-model", allow_patterns=["*.safetensors", "*.json"])
+
+# After
+from huggingface_hub import snapshot_download
+local_dir = snapshot_download("myorg/my-model", allow_patterns=["*.safetensors", "*.json"])
+```
+
+**Upload**
+
+```python
+# Before
+from hippius_hub import upload_file, upload_folder
+upload_file(path_or_fileobj="./model.safetensors", path_in_repo="model.safetensors",
+            repo_id="myorg/my-model")
+upload_folder(folder_path="./checkpoint-1000", repo_id="myorg/my-model")
+
+# After
+from huggingface_hub import upload_file, upload_folder
+upload_file(path_or_fileobj="./model.safetensors", path_in_repo="model.safetensors",
+            repo_id="myorg/my-model")
+upload_folder(folder_path="./checkpoint-1000", repo_id="myorg/my-model")
+```
+
+**Authenticate**
+
+```python
+# Before: registry credentials from `hippius-hub registry provision` or `keys create`
+from hippius_hub import login, whoami
+login(username="robot$myorg+ci", password="...")
+whoami()
+
+# After: a hip_ key, an S3 master token for now (or set HF_TOKEN and skip login)
+from huggingface_hub import login, whoami
+login(token="hip_...")
+whoami()
+```
+
+What else changes:
+
+- Repo ids stay the same. `main` stays `main`; other Harbor tags become git tags on the Hub, so `revision="v1"` keeps working.
+- The cache moves from `~/.cache/hippius/hub` to `huggingface_hub`'s cache (`~/.cache/huggingface/hub` by default), so the first download after the switch fetches again.
+- `HippiusApi` becomes `huggingface_hub.HfApi`. The errors re-exported from `huggingface_hub` (`RepositoryNotFoundError`, `RevisionNotFoundError`, `EntryNotFoundError`, `HfHubHTTPError`, ...) are the same classes, so `except` clauses naming them keep working. The Hippius-only ones in `hippius_hub.errors` (`MalformedManifestError`, `UnsupportedLayoutError`, `ManifestTooLargeError`, ...) have no counterpart; drop those clauses.
+- The `hippius-hub` CLI becomes `hf` (installed with `huggingface_hub`): `hf download`, `hf upload`, `hf auth login`. `hippius-hub registry` (namespaces, docker credentials, keys) has no equivalent on the Hub; namespaces are created in the Hippius console, and the `hip_` key is an S3 master token from console **Object Storage → Master Tokens** (see [Which key](#migrating-to-huggingface_hub)). Docker logs in with the same key: `docker login registry.hippius.com -u <anything> --password-stdin`.
+- `hippius_hub._oci`, `hippius_hub._harbor`, `login`/`logout`/`whoami` and the `hippius-hub registry` commands depend on Harbor and stop working on the shutdown date. Until then, calling them from your code warns, and `hippius-hub registry` prints a notice on stderr.
+
+Until you migrate, importing `hippius_hub` emits one `FutureWarning` with these steps. To silence it and the per-call warnings, set a standard warnings filter before the import: `warnings.filterwarnings("ignore", "hippius_hub", FutureWarning)`, or `PYTHONWARNINGS=ignore:hippius_hub:FutureWarning`.
+
 ## Quickstart
 
 ```bash

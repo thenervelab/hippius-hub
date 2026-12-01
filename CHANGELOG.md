@@ -5,7 +5,35 @@ All notable changes to `hippius_hub` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] — unreleased
+
+The final release. `huggingface_hub` replaces `hippius_hub`: the Hippius Hub
+serves the Hugging Face Hub API, and this package stops working when the
+Hippius registry (Harbor) shuts down on 2026-12-15. See "Migrating to huggingface_hub" in
+the README.
+
+### Deprecated
+
+- Importing `hippius_hub` emits one `FutureWarning` with the shutdown date and
+  the migration steps: set `HF_ENDPOINT` to the Hippius Hub, use a `hip_` key
+  as the token, and replace `hippius_hub` imports with `huggingface_hub`. The
+  key is, for now, an S3 master token from the console (Object Storage →
+  Master Tokens, used as `hip_<access key id>:<secret key>`, revocable there),
+  not the console Settings API token; Hub-only keys are coming. It also says to
+  delete `~/.cache/hippius/hub/api_token`, where `hippius-hub login
+  --hippius-token` saved the console API token, once you stop using the CLI.
+- `login()`, `logout()`, `whoami()`, the `hippius_hub._harbor` helpers and the
+  `hippius_hub._oci` manifest requests, called from your code, each emit a
+  `FutureWarning` saying they stop working on the shutdown date and what to use
+  instead. Calls made inside hippius_hub (a plain `hf_hub_download`) do not add
+  to the import warning.
+- Silence these warnings with the standard warnings filter, set before the
+  import: `warnings.filterwarnings("ignore", "hippius_hub", FutureWarning)` or
+  `PYTHONWARNINGS=ignore:hippius_hub:FutureWarning`.
+- `hippius-hub registry ...` prints the notice as a line on stderr before it
+  runs; it is not a warning and the filter does not hide it. It includes the
+  docker login with a `hip_` key: `docker login registry.hippius.com -u
+  <anything> --password-stdin`.
 
 ### Changed
 
