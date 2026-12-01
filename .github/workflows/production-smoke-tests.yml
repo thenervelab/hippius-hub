@@ -70,8 +70,13 @@ jobs:
       - name: Run production smoke tests
         timeout-minutes: 20
         working-directory: smoke
+        # The key is a `hip_` key of the account `georgios`, so the private repo it
+        # reads is in that namespace: a key reads only its own account's private repos.
+        # The hippius-infra key that read the default (hippius-infra/smoke-private) was
+        # revoked on 1 December 2026. The repo name is not secret, so it lives here.
         env:
           HIPPIUS_SMOKE_KEY: ${{ secrets.HIPPIUS_SMOKE_KEY }}
+          HIPPIUS_SMOKE_PRIVATE_REPO: georgios/smoke-private
         run: |
           mkdir -p "$GITHUB_WORKSPACE/reports"
           "$GITHUB_WORKSPACE/.venv/bin/pytest" \

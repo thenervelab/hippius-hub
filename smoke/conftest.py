@@ -77,8 +77,9 @@ def smoke_key():
     if not key:
         raise RuntimeError(
             "Set HIPPIUS_SMOKE_KEY to a hip_ key that may read the private repo in "
-            "HIPPIUS_SMOKE_PRIVATE_REPO (hippius-infra/smoke-private by default): a sub-key "
-            "of the hippius-infra account. README, 'CI secrets', says how it is set."
+            "HIPPIUS_SMOKE_PRIVATE_REPO (hippius-infra/smoke-private by default; CI sets "
+            "georgios/smoke-private): a key of the account that owns that repo. README, "
+            "'CI secrets', says how it is set."
         )
     return key
 
@@ -86,7 +87,10 @@ def smoke_key():
 @pytest.fixture(scope="session")
 def private_repo():
     """A private repo of ours on the hub, which the key may read and anonymous may not.
-    Made through the Hugging Face API on 27 November 2026 with one file, `private.txt`."""
+
+    The default, hippius-infra/smoke-private, was made through the Hugging Face API on
+    27 November 2026 with one file, `private.txt`. Its key was revoked on 1 December 2026;
+    the workflow now sets georgios/smoke-private, made the same way on 1 December 2026."""
     return os.environ.get("HIPPIUS_SMOKE_PRIVATE_REPO", "hippius-infra/smoke-private")
 
 
