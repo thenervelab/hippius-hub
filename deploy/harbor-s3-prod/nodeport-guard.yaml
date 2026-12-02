@@ -15,7 +15,8 @@
 # reach its own pods; the hub's probes work under the identical policy.
 # kubectl port-forward enters the pod's network namespace and is not affected.
 #
-# 192.168.1.166 is the EU box, 192.168.1.157 the US box (thenervelab/hippius-haproxy).
+# 192.168.1.166 is the old EU box, 192.168.1.157 and .138 the first US box, .137 the second,
+# .139 and .140 the new EU boxes (thenervelab/hippius-haproxy).
 # Harbor leaves at phase 7 of the cutover; delete this with it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -36,6 +37,14 @@ spec:
             cidr: 192.168.1.166/32
         - ipBlock:
             cidr: 192.168.1.157/32
+        - ipBlock:
+            cidr: 192.168.1.138/32
+        - ipBlock:
+            cidr: 192.168.1.137/32
+        - ipBlock:
+            cidr: 192.168.1.139/32
+        - ipBlock:
+            cidr: 192.168.1.140/32
       ports:
         - port: 8080
           protocol: TCP
